@@ -224,7 +224,7 @@ Resposta esperada:
 
 ### O que mudou no BFF nessa evolucao
 
-O BFF passou a estar configurado para consumir a Function em:
+O BFF passou a ter o cliente configurado para consumir a Function em:
 
 - `http://localhost:7071/api/enrichment-summary`
 
@@ -237,12 +237,12 @@ No cliente `FunctionBffClient`, o fluxo ficou:
 
 ### Observacao importante sobre validacao
 
-A integracao da Function foi preparada no codigo e na configuracao do BFF, mas a validacao em runtime ficou pendente nesta etapa por indisponibilidade do ambiente local com Azure Functions Core Tools.
+A integracao da Function foi preparada no codigo do BFF, mas a validacao em runtime ficou pendente nesta etapa por indisponibilidade do ambiente local com Azure Functions Core Tools.
 
 Ou seja:
 
 - integracao pronta no codigo: sim
-- configuracao pronta: sim
+- configuracao de URL pronta: sim
 - build validado: sim
 - teste de execucao real da Function consumida pelo BFF: pendente
 
@@ -252,7 +252,7 @@ Hoje, o estado do BFF e:
 
 - `people`: integrado ao microservico real Azure SQL
 - `documents`: integrado ao microservico real MongoDB
-- `function`: integrada no codigo e configuracao, pendente de validacao em runtime
+- `function`: preparada no codigo, mantida em mock por padrao na `main`
 
 ## Configuracao atual
 
@@ -269,7 +269,7 @@ Configuracao conceitual atual:
   "UseMocks": false,
   "UsePeopleMocks": false,
   "UseDocumentsMocks": false,
-  "UseFunctionMocks": false,
+  "UseFunctionMocks": true,
   "PeopleBaseUrl": "http://localhost:5096/api/people/",
   "DocumentsBaseUrl": "http://localhost:5102/api/documents/",
   "FunctionBaseUrl": "http://localhost:7071/",
@@ -281,7 +281,7 @@ Isso permite:
 
 - usar integracao real para `people`
 - usar integracao real para `documents`
-- usar integracao real para `function`
+- manter a `function` em mock sem remover a preparacao da integracao
 - deixar o BFF pronto para a fase seguinte
 
 ## CORS adaptado para o frontend
@@ -341,6 +341,7 @@ Neste ponto do projeto, o BFF ficou assim:
 - com integracao real no dominio `documents`
 - com integracao real no dominio `people`
 - com integracao de `function` pronta no codigo
+- com mock de `function` ativo por padrao
 
 Em outras palavras:
 
@@ -359,14 +360,14 @@ Hoje o fluxo que ja pode ser demonstrado no codigo e:
 4. BFF chama o microservico `Documents`
 5. o microservico `People` consulta o Azure SQL
 6. o microservico `Documents` consulta o MongoDB Atlas
-7. o BFF chama a Azure Function para enriquecimento
+7. o BFF esta pronto para chamar a Azure Function para enriquecimento
 8. o BFF devolve a resposta agregada ao frontend
 
 Do ponto de vista de validacao:
 
 - `people`: validado
 - `documents`: validado
-- `function`: preparada, ainda pendente de teste real
+- `function`: preparada, ainda pendente de teste real e mantida em mock por padrao
 
 ## O que ainda NAO foi feito
 
@@ -445,7 +446,8 @@ Para manter consistencia nas proximas etapas, considerar sempre:
 6. Hoje o dominio `documents` ja esta real.
 7. Hoje o dominio `people` ja esta real.
 8. Hoje a integracao da `function` ja esta pronta no codigo.
-9. A arquitetura academica precisa continuar explicavel em termos de:
+9. Na `main`, a `function` continua mockada por padrao.
+10. A arquitetura academica precisa continuar explicavel em termos de:
    - BFF
    - Clean Architecture
    - Vertical Slice
@@ -483,12 +485,12 @@ Se precisarmos retomar rapido a etapa do BFF depois, olhar primeiro:
 
 ## Observacao final
 
-Neste momento, o BFF ja deixou de ser apenas uma estrutura preparada para o futuro e passou a participar de duas integracoes reais com os microservicos principais da arquitetura, alem de ja estar configurado para consumir o componente serverless.
+Neste momento, o BFF ja deixou de ser apenas uma estrutura preparada para o futuro e passou a participar de duas integracoes reais com os microservicos principais da arquitetura, alem de ja estar preparado para consumir o componente serverless.
 
 Isso significa que a arquitetura ja possui uma base concreta e demonstravel do fluxo:
 
 - `frontend -> BFF -> microservico People -> Azure SQL`
 - `frontend -> BFF -> microservico Documents -> MongoDB Atlas`
-- `frontend -> BFF -> Azure Function`
+- `frontend -> BFF -> Azure Function` (preparado no codigo, ainda nao validado em runtime)
 
-Com isso, a proxima etapa natural e seguir para o item 6, mantendo registrado que a validacao pratica da Function ainda precisa ser confirmada em execucao.
+Com isso, a proxima etapa natural e seguir para o item 6, mantendo registrado que a validacao pratica da Function ainda precisa ser confirmada em execucao e que a configuracao do API Gateway permanece fora deste repositorio.

@@ -34,7 +34,7 @@ Os endpoints abaixo ficam expostos sem o prefixo `/api`, porque esse e o formato
 
 ## Estado atual da integracao
 
-Neste momento, o BFF esta preparado para operar com os tres downstreams reais:
+Neste momento, o BFF opera com dois downstreams reais e um mock controlado por configuracao:
 
 - `people`
   - integrado ao Microservico 2 real
@@ -43,15 +43,15 @@ Neste momento, o BFF esta preparado para operar com os tres downstreams reais:
   - integrado ao Microservico 1 real
   - servico externo em MongoDB Atlas
 - `function`
-  - integrado ao projeto Azure Function da etapa 5
-  - integracao pronta no codigo do BFF
-  - validacao em runtime ainda pendente
+  - cliente ja preparado no codigo do BFF
+  - mock mantido ativo por padrao na `main`
+  - integracao real depende de rodar/publicar a Azure Function
 
-Isso significa que o endpoint `GET /aggregated-data` esta configurado para compor:
+Isso significa que o endpoint `GET /aggregated-data` hoje compoe:
 
 - `people` real
 - `documents` real
-- `function` real
+- `function` mock
 
 ## Configuracao atual
 
@@ -62,7 +62,7 @@ Configuracao atual em [appsettings.json](/C:/Users/pcesa/OneDrive/PUC-%20BES/6%2
   "UseMocks": false,
   "UsePeopleMocks": false,
   "UseDocumentsMocks": false,
-  "UseFunctionMocks": false,
+  "UseFunctionMocks": true,
   "PeopleBaseUrl": "http://localhost:5096/api/people/",
   "DocumentsBaseUrl": "http://localhost:5102/api/documents/",
   "FunctionBaseUrl": "http://localhost:7071/",
@@ -78,8 +78,8 @@ Configuracao atual em [appsettings.json](/C:/Users/pcesa/OneDrive/PUC-%20BES/6%2
   - faz o BFF consumir o microservico real de `people`
 - `UseDocumentsMocks = false`
   - faz o BFF consumir o microservico real de `documents`
-- `UseFunctionMocks = false`
-  - faz o BFF consumir a Azure Function real
+- `UseFunctionMocks = true`
+  - mantem a Azure Function em mock por padrao na `main`
 
 ## Downstreams integrados
 
@@ -100,14 +100,14 @@ Configuracao atual em [appsettings.json](/C:/Users/pcesa/OneDrive/PUC-%20BES/6%2
 ### Azure Function - Enrichment Summary
 
 - tecnologia: Azure Functions .NET 8 isolated
-- rota esperada no BFF:
+- rota esperada no BFF, quando for ativada:
   - `http://localhost:7071/api/enrichment-summary`
 
 URL de publicacao criada no Azure:
 
 - `https://func-pjbl-arquitetura-dpeye5c5cyd9gthe.centralus-01.azurewebsites.net`
 
-Quando a Function for publicada e validada, a URL local pode ser trocada pela URL publicada.
+Quando a Function for publicada e validada, a URL local pode ser trocada pela URL publicada e `UseFunctionMocks` pode ser alterado para `false`.
 
 ## Estrutura arquitetural relevante
 
@@ -156,7 +156,7 @@ src
 - .NET SDK 9
 - Microservico `Documents` rodando
 - Microservico `People` rodando
-- Azure Function rodando localmente em `http://localhost:7071/`
+- Azure Function rodando localmente em `http://localhost:7071/` se quiser desativar o mock
 
 ### Execucao
 
@@ -175,7 +175,7 @@ Documentacao OpenAPI:
 1. o frontend chama o BFF
 2. o BFF consulta `people` no microservico SQL
 3. o BFF consulta `documents` no microservico Mongo
-4. o BFF consulta a Azure Function
+4. o BFF usa a Azure Function mock por padrao
 5. o frontend recebe um contrato unificado
 
 ## Observacoes importantes para a entrega
@@ -184,8 +184,9 @@ Documentacao OpenAPI:
 - O frontend continua sem falar diretamente com microservicos.
 - O contrato de `documents` no BFF foi ajustado para `id` string, por causa do MongoDB.
 - O contrato de `people` continua com `id` inteiro, conforme o microservico SQL.
-- A integracao da Azure Function esta pronta no codigo e na configuracao do BFF.
-- A validacao da Azure Function em runtime ainda precisa ser confirmada em ambiente com Azure Functions Core Tools.
+- A integracao da Azure Function esta pronta no codigo do BFF.
+- Na `main`, a Function continua mockada por padrao ate a validacao em runtime.
+- O API Gateway nao possui artefatos versionados neste repositorio; sua configuracao fica externa ao codigo do BFF.
 
 ## Alunos
 
