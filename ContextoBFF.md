@@ -1,268 +1,126 @@
-# Contexto da Etapa 2 - BFF
+# Contexto Atual do BFF
 
-Este arquivo registra o contexto completo do que foi feito no item 2 da atividade e as evolucoes posteriores dessa camada, para manter continuidade nas proximas conversas e nas proximas entregas.
+Este arquivo registra o estado real do repositorio `backend-arquitetura-cloud` para a entrega do PJBL, considerando apenas o que esta implementado, configurado e relevante para demonstracao.
 
-## Objetivo desta etapa
+## Papel deste repositorio na arquitetura
 
-Transformar o backend atual em uma base de **BFF (Backend for Frontend)** alinhada com o PJBL da disciplina, preservando o uso de **C# / ASP.NET Core** e reaproveitando a estrutura arquitetural que ja existia no projeto.
+Este repositorio representa o **BFF (Backend for Frontend)** da solucao.
 
-A meta inicial desta etapa foi atender especificamente o item:
+Ele e a unica API consumida pelo microfrontend e tem quatro responsabilidades centrais:
 
-`2. BFF (Backend for Frontend)`
-
-Requisitos principais considerados:
-
-- backend especializado para o frontend
-- agregacao de dados
-- proxy de requisicoes CRUD
-- ponto de comunicacao com microservicos
-- ponto de comunicacao com Azure Function
-- compatibilidade com a arquitetura ja adotada no projeto
-
-## Decisao arquitetural adotada
-
-Embora o enunciado cite Node.js como sugestao, foi mantida a stack em **C# com ASP.NET Core**, porque:
-
-- o projeto ja estava nessa stack
-- a base ja tinha Clean Architecture e Vertical Slice
-- a troca de linguagem geraria retrabalho sem ganho academico real
-- o conceito de BFF nao depende de Node.js, e sim do papel arquitetural da aplicacao
-
-Com isso, a decisao foi:
-
-- manter o backend em C#
-- reposicionar o projeto como **BFF da solucao**
 - expor endpoints orientados ao frontend
-- desacoplar o frontend dos microservicos
-- evoluir gradualmente a integracao real com os servicos externos
+- agregar dados de servicos externos
+- fazer proxy de CRUD para os dominios distribuidos
+- isolar o frontend das URLs e contratos internos dos microservicos
 
-## Relacao com a Etapa 1
+O frontend **nao deve** chamar microservicos diretamente.
 
-Na etapa 1, o microfrontend foi preparado para consumir somente o BFF.
+## Stack e abordagem arquitetural
 
-Os contratos esperados pelo frontend eram:
+- ASP.NET Core / C#
+- Clean Architecture
+- Vertical Slice
+- MediatR
+- HttpClient para integracao com downstreams
+- Swagger para documentacao
 
-- `GET /aggregated-data`
-- `GET /people`
-- `GET /people/:id`
-- `GET /documents`
-- `GET /documents/:id`
+O enunciado citava Node.js como sugestao, mas o BFF foi mantido em C# porque a base do projeto ja estava nessa stack e o padrao BFF nao depende da linguagem.
 
-O BFF foi implementado justamente para ser a unica porta de entrada do frontend.
+## Endpoints expostos pelo BFF
 
-## O que foi implementado originalmente no BFF
+Os endpoints voltados ao microfrontend ficam sem prefixo `/api`, porque esse foi o contrato adotado no frontend.
 
-### 1. Novo papel do projeto
-
-O repositorio deixou de ser tratado apenas como uma API de dominio de RH e passou a ser tratado como o **BFF da arquitetura completa**.
-
-Isso significa que agora ele deve:
-
-- servir o microfrontend
-- agregar dados de varios servicos
-- evitar acesso direto do frontend aos microservicos
-- centralizar contratos HTTP consumidos pela shell e pelos remotes
-
-### 2. Endpoints principais do BFF
-
-Foram criados os endpoints publicos do BFF, sem prefixo `/api`, porque esse e o formato esperado pelo frontend:
+### Endpoint agregado
 
 - `GET /aggregated-data`
+
+Esse endpoint consulta:
+
+- o dominio `people`
+- o dominio `documents`
+- a Azure Function de enrichment summary
+
+e devolve um unico JSON para a shell.
+
+### Endpoints de people
+
 - `GET /people`
 - `GET /people/{id}`
 - `POST /people`
 - `PUT /people/{id}`
 - `DELETE /people/{id}`
+
+### Endpoints de documents
+
 - `GET /documents`
 - `GET /documents/{id}`
 - `POST /documents`
 - `PUT /documents/{id}`
 - `DELETE /documents/{id}`
 
-### 3. Agregacao de dados
+## Integracoes implementadas
 
-Foi criada a base do endpoint:
+### 1. Microservico 1 - Documents
 
-- `GET /aggregated-data`
+Integracao real com o microservico MongoDB.
 
-Ele foi implementado para:
+- dominio: `Documents`
+- banco do microservico: MongoDB Atlas
+- base URL esperada no BFF:
+  - `http://localhost:5102/api/documents/`
 
-- consultar o client de pessoas
-- consultar o client de documentos
-- consultar o client da function
-- montar uma unica resposta para o frontend
+O BFF foi ajustado para trabalhar com `id` de documento como `string`, acompanhando o contrato do MongoDB.
 
-### 4. Clients downstream
+### 2. Microservico 2 - People
 
-Foram criados clientes dedicados para os servicos que o BFF consome ou consumira:
+Integracao real com o microservico Azure SQL.
 
-- `PeopleBffClient`
-- `DocumentsBffClient`
-- `FunctionBffClient`
+- dominio: `People`
+- banco do microservico: Azure SQL Database
+- base URL esperada no BFF:
+  - `http://localhost:5096/api/people/`
 
-Esses clients ficaram na infraestrutura e foram acessados por interfaces na aplicacao.
+No BFF, os contratos de `people` permanecem com `id` inteiro.
 
-Objetivo:
+### 3. Azure Function
 
-- manter desacoplamento
-- permitir trocar mocks por endpoints reais depois
-- preservar Clean Architecture
+Integracao preparada no codigo para a Function de enriquecimento.
 
-### 5. Contratos e slices do BFF
+- rota esperada:
+  - `GET /api/enrichment-summary`
+- query params:
+  - `peopleCount`
+  - `documentsCount`
 
-Foi criada uma area especifica para o BFF dentro da aplicacao:
-
-- `Application/Features/Bff/AggregatedData`
-- `Application/Features/Bff/People`
-- `Application/Features/Bff/Documents`
-
-Tambem foram criados DTOs e interfaces para os contratos do BFF.
-
-Isso garante:
-
-- organizacao por feature
-- aderencia a Vertical Slice
-- separacao clara entre contratos do BFF e regras dos dominios antigos
-
-## Evolucao posterior: integracao com os microservicos reais
-
-Depois da criacao dos microservicos, o BFF deixou de ser apenas uma estrutura preparada e passou a integrar servicos reais da arquitetura.
-
-## Integracao com Microservico 1 MongoDB
-
-### Dominio integrado
-
-- `Documents`
-
-### Tipo de microservico integrado
-
-Esse dominio passou a ser atendido por:
-
-- microservico independente
-- banco MongoDB Atlas
-- CRUD real
-
-### O que mudou no BFF nessa evolucao
-
-O BFF deixou de usar mock para `documents` e passou a consumir o microservico real na porta local:
-
-- `http://localhost:5102/api/documents/`
-
-Foram feitos os seguintes ajustes:
-
-- `DocumentsBffClient` passou a consumir o endpoint real do microservico
-- o contrato de `documents` foi ajustado para aceitar `id` como `string`
-- o controller `DocumentsBffController` foi ajustado para rotas com `id` string
-- o BFF passou a mapear o contrato real do microservico para o formato que o frontend espera
-
-## Integracao com Microservico 2 Azure SQL
-
-### Dominio integrado
-
-- `People`
-
-### Tipo de microservico integrado
-
-Esse dominio passou a ser atendido por:
-
-- microservico independente
-- banco Azure SQL Database
-- CRUD real
-
-### Contrato esperado do microservico 2
-
-De acordo com o repositorio do microservico 2, os endpoints esperados sao:
-
-- `GET /api/people`
-- `GET /api/people/{id}`
-- `POST /api/people`
-- `PUT /api/people/{id}`
-- `DELETE /api/people/{id}`
-
-### O que mudou no BFF nessa evolucao
-
-O BFF passou a apontar `people` para o microservico SQL real em:
-
-- `http://localhost:5096/api/people/`
-
-Como o contrato do microservico 2 segue um dominio relacional com `id` inteiro, o BFF manteve:
-
-- `PersonSummaryDto` com `Id` inteiro
-- `PersonDetailDto` com `Id` inteiro
-- rotas `/people/{id}` no BFF com identificador inteiro
-
-## Integracao com Azure Function
-
-### Componente integrado
-
-- `EnrichmentSummaryFunction`
-
-### Tipo de componente
-
-- Azure Function HTTP Trigger
-- .NET 8 isolated worker
-- usada para enriquecimento e resumo do endpoint agregado
-
-### Contrato esperado da Function
-
-Rota:
-
-- `GET /api/enrichment-summary`
-
-Query params:
-
-- `peopleCount`
-- `documentsCount`
-
-Resposta esperada:
-
-- `message`
-- `totalPeople`
-- `totalDocuments`
-- `generatedAtUtc`
-- `source`
-
-### O que mudou no BFF nessa evolucao
-
-O BFF passou a ter o cliente configurado para consumir a Function em:
+URL local esperada:
 
 - `http://localhost:7071/api/enrichment-summary`
 
-No cliente `FunctionBffClient`, o fluxo ficou:
+URL publicada informada no projeto:
 
-1. recebe totais de people e documents
-2. monta query string com `peopleCount` e `documentsCount`
-3. chama a Azure Function
-4. integra a resposta no `GET /aggregated-data`
+- `https://func-pjbl-arquitetura-dpeye5c5cyd9gthe.centralus-01.azurewebsites.net`
 
-### Observacao importante sobre validacao
+## Estado atual de funcionamento
 
-A integracao da Function foi preparada no codigo do BFF, mas a validacao em runtime ficou pendente nesta etapa por indisponibilidade do ambiente local com Azure Functions Core Tools.
+Estado padrao da `main` no BFF:
 
-Ou seja:
+- `people`: integracao real com microservico SQL
+- `documents`: integracao real com microservico MongoDB
+- `function`: cliente real implementado, mas mock ativado por padrao
 
-- integracao pronta no codigo: sim
-- configuracao de URL pronta: sim
-- build validado: sim
-- teste de execucao real da Function consumida pelo BFF: pendente
+Isso significa que o `GET /aggregated-data` hoje roda assim, por configuracao padrao:
 
-## Estado atual dos downstreams
+- people real
+- documents real
+- function mock
 
-Hoje, o estado do BFF e:
+## Configuracao atual no appsettings
 
-- `people`: integrado ao microservico real Azure SQL
-- `documents`: integrado ao microservico real MongoDB
-- `function`: preparada no codigo, mantida em mock por padrao na `main`
+Arquivo principal:
 
-## Configuracao atual
+- [appsettings.json](/C:/Users/pcesa/OneDrive/PUC-%20BES/6%20Semestre/Arquitetura/backend-arquitetura-cloud/appsettings.json:1)
 
-Foi mantida a secao:
-
-- `DownstreamServices`
-
-Mas ela evoluiu para um modelo mais granular.
-
-Configuracao conceitual atual:
+Configuracao atual relevante:
 
 ```json
 "DownstreamServices": {
@@ -277,33 +135,48 @@ Configuracao conceitual atual:
 }
 ```
 
-Isso permite:
+### Significado pratico
 
-- usar integracao real para `people`
-- usar integracao real para `documents`
-- manter a `function` em mock sem remover a preparacao da integracao
-- deixar o BFF pronto para a fase seguinte
+- `UseMocks = false`
+  - desliga o modo totalmente mockado
+- `UsePeopleMocks = false`
+  - usa o microservico real de `people`
+- `UseDocumentsMocks = false`
+  - usa o microservico real de `documents`
+- `UseFunctionMocks = true`
+  - mantem a Function mockada na `main`
 
-## CORS adaptado para o frontend
-
-O CORS foi ampliado para aceitar origens locais usuais do frontend em desenvolvimento, especialmente as portas comuns da shell e dos remotes.
-
-Isso facilita a integracao entre:
-
-- shell
-- microfrontends
-- BFF local
+Para uma demonstracao parcial apenas com frontend + BFF + Mongo, pode ser util alterar temporariamente `UsePeopleMocks` para `true`. Isso e um ajuste de execucao local, nao o estado padrao do repositorio.
 
 ## Documentacao da API
 
-O BFF deixou de expor a interface de documentacao via Swagger, que fica mais alinhado com o que foi pedido na entrega.
+O BFF usa Swagger.
 
-Com isso, em ambiente de desenvolvimento, a documentacao do BFF fica disponivel em:
+Em desenvolvimento, a documentacao fica em:
 
 - `http://localhost:8080/swagger`
 - `http://localhost:8080/swagger/v1/swagger.json`
 
-## Estrutura criada ou destacada nesta etapa
+O middleware de autenticacao foi alinhado para liberar a rota do Swagger sem exigir token.
+
+## Porta e execucao local
+
+Arquivo de perfil:
+
+- [Properties/launchSettings.json](/C:/Users/pcesa/OneDrive/PUC-%20BES/6%20Semestre/Arquitetura/backend-arquitetura-cloud/Properties/launchSettings.json:1)
+
+Portas locais configuradas:
+
+- HTTP: `http://localhost:8080`
+- HTTPS: `https://localhost:8081`
+
+Comando de execucao local:
+
+```bash
+dotnet run
+```
+
+## Estrutura relevante do BFF
 
 ```text
 src
@@ -312,6 +185,8 @@ src
 |   |   |-- AggregatedDataController.cs
 |   |   |-- PeopleController.cs
 |   |   `-- DocumentsBffController.cs
+|   `-- Middlewares
+|       `-- Auth.cs
 |-- Application
 |   |-- Common
 |   |   `-- Interfaces
@@ -331,175 +206,104 @@ src
 |   |   `-- FunctionBffClient.cs
 |   `-- Configuration
 |       `-- DownstreamServicesOptions.cs
-|-- appsettings.json
-|-- README.md
-`-- ContextoBFF.md
 ```
 
-## Como o BFF ficou neste momento
+## O que foi ajustado especificamente neste BFF
 
-Neste ponto do projeto, o BFF ficou assim:
+- criacao dos endpoints publicos esperados pelo microfrontend
+- implementacao do endpoint agregado `GET /aggregated-data`
+- criacao dos clients `PeopleBffClient`, `DocumentsBffClient` e `FunctionBffClient`
+- separacao por feature dentro de `Application/Features/Bff`
+- adequacao do contrato de `documents` para `id` string
+- configuracao de CORS para desenvolvimento local do frontend
+- troca da interface de documentacao de Scalar para Swagger
+- ajuste do middleware `Auth` para liberar Swagger
+- inclusao de workflow para publicacao de imagem Docker no Docker Hub via GitHub Actions
 
-- implementado em C#
-- com Clean Architecture preservada
-- com Vertical Slice preservado
-- com endpoints voltados ao frontend
-- com agregacao pronta
-- com proxy CRUD pronto
-- com clients desacoplados para servicos externos
-- com integracao real no dominio `documents`
-- com integracao real no dominio `people`
-- com integracao de `function` pronta no codigo
-- com mock de `function` ativo por padrao
+## Docker Hub e containerizacao
 
-Em outras palavras:
+Este repositorio possui:
 
-- o BFF ja existe conceitualmente e tecnicamente
-- as duas integracoes principais com microservicos ja existem
-- a integracao serverless ja esta preparada
-- o unico ponto pendente e a validacao pratica da Function em execucao
+- `Dockerfile`
+- `.dockerignore`
+- workflow GitHub Actions para build e push da imagem no Docker Hub
 
-## Fluxo funcional atual
+Arquivo do workflow:
 
-Hoje o fluxo que ja pode ser demonstrado no codigo e:
+- [.github/workflows/docker-bff.yml](/C:/Users/pcesa/OneDrive/PUC-%20BES/6%20Semestre/Arquitetura/backend-arquitetura-cloud/.github/workflows/docker-bff.yml:1)
 
-1. usuario acessa o microfrontend
-2. frontend chama o BFF
-3. BFF chama o microservico `People`
-4. BFF chama o microservico `Documents`
-5. o microservico `People` consulta o Azure SQL
-6. o microservico `Documents` consulta o MongoDB Atlas
-7. o BFF esta pronto para chamar a Azure Function para enriquecimento
-8. o BFF devolve a resposta agregada ao frontend
+Imagem esperada:
 
-Do ponto de vista de validacao:
+- `deboanalagoa/pjbl-bff`
 
-- `people`: validado
-- `documents`: validado
-- `function`: preparada, ainda pendente de teste real e mantida em mock por padrao
+Secrets necessarios no GitHub:
 
-## O que ainda NAO foi feito
+- `DOCKERHUB_USERNAME`
+- `DOCKERHUB_TOKEN`
 
-Esses pontos continuam para as proximas fases:
+Esse fluxo foi preparado para evitar dependencia de Docker Desktop local apenas para publicar a imagem.
 
-- validar a Azure Function em runtime
-- confirmar o consumo real dela pelo `GET /aggregated-data`
-- decidir autenticacao final do BFF no fluxo da entrega
-- integrar API Gateway na frente do BFF
-- publicar imagem Docker do BFF
+## Validacao realizada neste repositorio
 
-## Como esta previsto que vai ficar depois
+Validacoes ja executadas:
 
-Quando a Function estiver validada em execucao, o fluxo esperado sera:
-
-1. usuario acessa a shell do microfrontend
-2. shell chama o BFF
-3. BFF chama o microservico de `people`
-4. BFF chama o microservico de `documents`
-5. BFF chama a Azure Function para enriquecimento ou calculo
-6. BFF agrega a resposta
-7. frontend recebe um unico JSON pronto para uso
-
-## Contrato evolutivo esperado
-
-Hoje o BFF esta pronto para entregar:
-
-- agregacao da overview
-- acesso a people
-- acesso a documents
-
-Mas com o seguinte estado:
-
-- `people` real
-- `documents` real
-- `function` preparada para uso real, pendente de validacao pratica
-
-Depois, ele deve evoluir para:
-
-- autenticar o frontend
-- repassar token ou contexto para os microservicos
-- aplicar regras de composicao especificas da interface
-- reduzir payloads desnecessarios
-- adaptar respostas conforme o tipo de cliente, se necessario
-
-## Validacao realizada
-
-Ao longo da evolucao do BFF, foi validado:
-
+- `dotnet restore`
 - `dotnet build`
-- `dotnet test`
+- `dotnet test UnitTests\GestaoRH.UnitTests.csproj`
+- `dotnet test ArchitectureTests\GestaoRH.ArchitectureTests.csproj`
 
-Resultado atual:
+Status:
 
-- build com sucesso
+- build do BFF aprovado
+- testes unitarios aprovados
 - testes de arquitetura aprovados
-- BFF compilando com as integracoes de `people`, `documents` e `function`
 
-Observacao:
+## Relacao com o microfrontend
 
-- a compilacao e configuracao da Function foram preparadas
-- a execucao real dela ainda nao foi validada nesta etapa
+O frontend foi preparado para consumir exclusivamente o BFF com:
 
-## Premissas para as proximas conversas
+- `VITE_USE_MOCKS=false`
+- `VITE_BFF_BASE_URL=http://localhost:8080`
 
-Para manter consistencia nas proximas etapas, considerar sempre:
+Fluxo esperado:
 
-1. Este repositorio representa o **BFF** da solucao.
-2. O frontend deve continuar consumindo somente o BFF.
-3. Nao devemos ligar o frontend diretamente aos microservicos.
-4. Os endpoints publicos principais do frontend devem ser preservados:
-   - `/aggregated-data`
-   - `/people`
-   - `/documents`
-5. A integracao real com microservicos deve entrar por `HttpClient` e interfaces ja criadas.
-6. Hoje o dominio `documents` ja esta real.
-7. Hoje o dominio `people` ja esta real.
-8. Hoje a integracao da `function` ja esta pronta no codigo.
-9. Na `main`, a `function` continua mockada por padrao.
-10. A arquitetura academica precisa continuar explicavel em termos de:
-   - BFF
-   - Clean Architecture
-   - Vertical Slice
-   - agregacao
-   - proxy
-   - integracao progressiva com microservicos
-   - serverless
+- shell e remotes chamam o BFF
+- BFF chama os microservicos
+- BFF chama a Function ou mock da Function
+- frontend recebe os contratos prontos
 
-## Sugestao natural de continuidade
+## O que este repositorio entrega hoje para o PJBL
 
-A sequencia mais natural a partir daqui e:
+Este repositorio ja atende a parte central do item 2 da atividade:
 
-1. validar a Azure Function em runtime
-2. confirmar o `GET /aggregated-data` com os tres componentes
-3. seguir para o item 6 do API Gateway
-4. depois pensar em Docker Hub e publicacao
+- BFF implementado em C#
+- agregacao de dados
+- proxy CRUD para `people` e `documents`
+- integracao com microservico MongoDB
+- integracao com microservico Azure SQL
+- area preparada para Azure Function
+- Swagger documentado
+- estrutura alinhada a Clean Architecture e Vertical Slice
+- containerizacao preparada
 
-## Arquivos mais importantes para retomar rapido
+## O que ainda depende de fora deste repositorio
 
-Se precisarmos retomar rapido a etapa do BFF depois, olhar primeiro:
+Os pontos abaixo nao estao versionados aqui ou dependem de ambiente externo:
 
-- `src/API/Program.cs`
-- `src/API/Controllers/AggregatedDataController.cs`
-- `src/API/Controllers/PeopleController.cs`
-- `src/API/Controllers/DocumentsBffController.cs`
-- `src/Application/Features/Bff/Common/BffDtos.cs`
-- `src/Application/Features/Bff/AggregatedData/GetAggregatedData/GetAggregatedDataHandler.cs`
-- `src/Infrastructure/Clients/PeopleBffClient.cs`
-- `src/Infrastructure/Clients/DocumentsBffClient.cs`
-- `src/Infrastructure/Clients/FunctionBffClient.cs`
-- `src/Infrastructure/Configuration/DownstreamServicesOptions.cs`
-- `appsettings.json`
-- `README.md`
-- `ContextoBFF.md`
+- runtime real da Azure Function em execucao
+- configuracao efetiva do API Gateway
+- publicacao das imagens dos outros microservicos
+- deploy do frontend
 
-## Observacao final
+## Arquivos principais para retomada rapida
 
-Neste momento, o BFF ja deixou de ser apenas uma estrutura preparada para o futuro e passou a participar de duas integracoes reais com os microservicos principais da arquitetura, alem de ja estar preparado para consumir o componente serverless.
-
-Isso significa que a arquitetura ja possui uma base concreta e demonstravel do fluxo:
-
-- `frontend -> BFF -> microservico People -> Azure SQL`
-- `frontend -> BFF -> microservico Documents -> MongoDB Atlas`
-- `frontend -> BFF -> Azure Function` (preparado no codigo, ainda nao validado em runtime)
-
-Com isso, a proxima etapa natural e seguir para o item 6, mantendo registrado que a validacao pratica da Function ainda precisa ser confirmada em execucao e que a configuracao do API Gateway permanece fora deste repositorio.
+- [src/API/Program.cs](/C:/Users/pcesa/OneDrive/PUC-%20BES/6%20Semestre/Arquitetura/backend-arquitetura-cloud/src/API/Program.cs:1)
+- [src/API/Controllers/AggregatedDataController.cs](/C:/Users/pcesa/OneDrive/PUC-%20BES/6%20Semestre/Arquitetura/backend-arquitetura-cloud/src/API/Controllers/AggregatedDataController.cs:1)
+- [src/API/Controllers/PeopleController.cs](/C:/Users/pcesa/OneDrive/PUC-%20BES/6%20Semestre/Arquitetura/backend-arquitetura-cloud/src/API/Controllers/PeopleController.cs:1)
+- [src/API/Controllers/DocumentsBffController.cs](/C:/Users/pcesa/OneDrive/PUC-%20BES/6%20Semestre/Arquitetura/backend-arquitetura-cloud/src/API/Controllers/DocumentsBffController.cs:1)
+- [src/Infrastructure/Clients/PeopleBffClient.cs](/C:/Users/pcesa/OneDrive/PUC-%20BES/6%20Semestre/Arquitetura/backend-arquitetura-cloud/src/Infrastructure/Clients/PeopleBffClient.cs:1)
+- [src/Infrastructure/Clients/DocumentsBffClient.cs](/C:/Users/pcesa/OneDrive/PUC-%20BES/6%20Semestre/Arquitetura/backend-arquitetura-cloud/src/Infrastructure/Clients/DocumentsBffClient.cs:1)
+- [src/Infrastructure/Clients/FunctionBffClient.cs](/C:/Users/pcesa/OneDrive/PUC-%20BES/6%20Semestre/Arquitetura/backend-arquitetura-cloud/src/Infrastructure/Clients/FunctionBffClient.cs:1)
+- [src/Infrastructure/Configuration/DownstreamServicesOptions.cs](/C:/Users/pcesa/OneDrive/PUC-%20BES/6%20Semestre/Arquitetura/backend-arquitetura-cloud/src/Infrastructure/Configuration/DownstreamServicesOptions.cs:1)
+- [appsettings.json](/C:/Users/pcesa/OneDrive/PUC-%20BES/6%20Semestre/Arquitetura/backend-arquitetura-cloud/appsettings.json:1)
+- [README.md](/C:/Users/pcesa/OneDrive/PUC-%20BES/6%20Semestre/Arquitetura/backend-arquitetura-cloud/README.md:1)
