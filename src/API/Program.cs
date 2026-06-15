@@ -7,7 +7,6 @@ using GestaoRH.Infrastructure.Configuration;
 using GestaoRH.Infrastructure.Data;
 using GestaoRH.Infrastructure.Services;
 using Microsoft.Extensions.Options;
-using Scalar.AspNetCore;
 using System.Text.Json;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -27,7 +26,8 @@ builder.Services.AddCors(opts =>
 
 builder.Services.AddControllers()
     .AddJsonOptions(opt => opt.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase);
-builder.Services.AddOpenApi();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
 
 // Register MediatR
 builder.Services.AddMediatR(cfg =>
@@ -85,10 +85,12 @@ _ = Task.Run(async () =>
 
 app.UseHttpsRedirection();
 app.UseCors(MyCors);
-app.MapOpenApi();
 
 if (app.Environment.IsDevelopment())
-    app.MapScalarApiReference();
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
 
 app.UseRouting();
 

@@ -28,7 +28,7 @@ public class Auth
         var path = (context.Request.Path.Value ?? string.Empty).TrimEnd('/').ToLowerInvariant();
         var protegerRotasBff = _config.GetValue("BffSecurity:ProtectRoutes", false);
 
-        if (RotasPublicas.Contains(path) || path.StartsWith("/openapi") || path.StartsWith("/scalar"))
+        if (RotasPublicas.Contains(path) || path.StartsWith("/swagger"))
         {
             await _next(context);
             return;
