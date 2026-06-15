@@ -165,10 +165,12 @@ dotnet restore
 dotnet run
 ```
 
-Documentacao OpenAPI:
+Documentacao da API:
 
-- JSON: `http://localhost:5000/openapi/v1.json`
-- Scalar: `http://localhost:5000/scalar`
+- Swagger UI: `http://localhost:8080/swagger`
+- Swagger JSON: `http://localhost:8080/swagger/v1/swagger.json`
+
+Se voce executar pelo perfil HTTPS do Visual Studio ou alterar a porta no `launchSettings`, ajuste apenas o host/porta e mantenha o caminho `/swagger`.
 
 ## Fluxo atual da solucao
 
@@ -190,4 +192,8 @@ Documentacao OpenAPI:
 
 ## Alunos
 
-Preencher com os nomes do grupo.
+- Paulo César Muchalski
+- Paulo Vitor
+- Giulia Casteluci
+- Juliano
+- Gabriela Otte

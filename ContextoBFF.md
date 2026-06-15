@@ -294,6 +294,15 @@ Isso facilita a integracao entre:
 - microfrontends
 - BFF local
 
+## Documentacao da API
+
+O BFF deixou de expor a interface de documentacao via Swagger, que fica mais alinhado com o que foi pedido na entrega.
+
+Com isso, em ambiente de desenvolvimento, a documentacao do BFF fica disponivel em:
+
+- `http://localhost:8080/swagger`
+- `http://localhost:8080/swagger/v1/swagger.json`
+
 ## Estrutura criada ou destacada nesta etapa
 
 ```text
