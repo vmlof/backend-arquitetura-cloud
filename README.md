@@ -172,6 +172,36 @@ Documentacao da API:
 
 Se voce executar pelo perfil HTTPS do Visual Studio ou alterar a porta no `launchSettings`, ajuste apenas o host/porta e mantenha o caminho `/swagger`.
 
+## Docker Hub
+
+Este repositorio possui `Dockerfile` e workflow de publicacao automatica no Docker Hub via GitHub Actions, evitando a necessidade de build local com Docker Desktop.
+
+### Imagem esperada
+
+- `deboanalagoa/pjbl-bff`
+
+### Secrets necessarios no GitHub
+
+Configurar no repositorio GitHub:
+
+- `DOCKERHUB_USERNAME`
+- `DOCKERHUB_TOKEN`
+
+O `DOCKERHUB_TOKEN` deve ser um access token do Docker Hub com permissao de leitura e escrita no repositorio da imagem.
+
+### Como publicar
+
+1. abrir o repositorio no GitHub
+2. ir em `Settings > Secrets and variables > Actions`
+3. cadastrar `DOCKERHUB_USERNAME` e `DOCKERHUB_TOKEN`
+4. ir em `Actions`
+5. executar manualmente o workflow `Publish BFF Image`
+
+Quando o workflow terminar com sucesso, a imagem fica publicada no Docker Hub com tags como:
+
+- `latest`
+- `sha-<hash>`
+
 ## Fluxo atual da solucao
 
 1. o frontend chama o BFF
