@@ -1,9 +1,9 @@
 using GestaoRH.Application.Common.Interfaces;
+using GestaoRH.Application.Features.Bff.Common;
 using GestaoRH.Application.Features.Bff.Documents.Queries.GetDocumentById;
 using GestaoRH.Application.Features.Bff.Documents.Queries.ListDocuments;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
-using System.Text.Json.Nodes;
 
 namespace GestaoRH.API.Controllers;
 
@@ -35,14 +35,14 @@ public class DocumentsBffController : ControllerBase
     }
 
     [HttpPost]
-    public async Task<IActionResult> Create([FromBody] JsonObject payload, CancellationToken cancellationToken)
+    public async Task<IActionResult> Create([FromBody] DocumentUpsertRequestDto payload, CancellationToken cancellationToken)
     {
         var response = await _documentsClient.CreateAsync(payload, cancellationToken);
         return Created(string.Empty, response);
     }
 
     [HttpPut("{id}")]
-    public async Task<IActionResult> Update(string id, [FromBody] JsonObject payload, CancellationToken cancellationToken)
+    public async Task<IActionResult> Update(string id, [FromBody] DocumentUpsertRequestDto payload, CancellationToken cancellationToken)
     {
         var response = await _documentsClient.UpdateAsync(id, payload, cancellationToken);
         return Ok(response);
