@@ -22,18 +22,31 @@ public record PersonDetailDto(
 public record DocumentSummaryDto(
     string Id,
     string Title,
-    string Category,
-    string Owner,
-    string Status);
+    string EmployeeName,
+    string Department,
+    string Status,
+    int PendingSignatures,
+    string Description,
+    DateTimeOffset UpdatedAtUtc);
 
 public record DocumentDetailDto(
     string Id,
     string Title,
-    string Category,
-    string Owner,
+    string EmployeeName,
+    string Department,
     string Status,
+    int PendingSignatures,
+    string Description,
     DateTimeOffset LastUpdatedAtUtc,
     string Source);
+
+public record DocumentUpsertRequestDto(
+    string Title,
+    string EmployeeName,
+    string Department,
+    string Status,
+    int PendingSignatures,
+    string Description);
 
 public record EnrichmentSummaryDto(
     string Message,

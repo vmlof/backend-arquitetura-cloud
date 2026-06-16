@@ -8,11 +8,13 @@ public class ExceptionHandlingMiddleware
 {
     private readonly RequestDelegate _next;
     private readonly ILogger<ExceptionHandlingMiddleware> _logger;
+    private readonly IHostEnvironment _environment;
 
-    public ExceptionHandlingMiddleware(RequestDelegate next, ILogger<ExceptionHandlingMiddleware> logger)
+    public ExceptionHandlingMiddleware(RequestDelegate next, ILogger<ExceptionHandlingMiddleware> logger, IHostEnvironment environment)
     {
         _next = next;
         _logger = logger;
+        _environment = environment;
     }
 
     public async Task InvokeAsync(HttpContext context)
@@ -46,7 +48,9 @@ public class ExceptionHandlingMiddleware
                 break;
             // Add other custom exceptions here
             default:
-                result = JsonSerializer.Serialize(new { error = "Internal Server Error." });
+                result = _environment.IsDevelopment()
+                    ? JsonSerializer.Serialize(new { error = "Internal Server Error.", detail = exception.Message })
+                    : JsonSerializer.Serialize(new { error = "Internal Server Error." });
                 break;
         }
 
